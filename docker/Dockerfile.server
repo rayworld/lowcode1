@@ -1,0 +1,53 @@
+# ===== Stage 1: Install deps & build =====
+FROM node:20-alpine AS builder
+
+WORKDIR /app
+
+# Install pnpm
+RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
+
+# Copy monorepo config
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml turbo.json .npmrc ./
+COPY tooling/ ./tooling/
+COPY packages/ ./packages/
+COPY apps/server/ ./apps/server/
+
+# Install dependencies
+RUN pnpm install --frozen-lockfile --filter @lowcode/server...
+
+# Generate Prisma client
+RUN cd apps/server && npx prisma generate
+
+# Build
+RUN pnpm build --filter @lowcode/server
+
+# ===== Stage 2: Production image =====
+FROM node:20-alpine AS runner
+
+WORKDIR /app
+
+# Install runtime deps
+RUN apk add --no-cache tini
+
+# Copy built artifacts
+COPY --from=builder /app/apps/server/dist ./dist
+COPY --from=builder /app/apps/server/prisma ./prisma
+COPY --from=builder /app/apps/server/package.json ./
+COPY --from=builder /app/node_modules/.pnpm ./node_modules/.pnpm
+
+# Install production dependencies
+ENV NODE_ENV=production
+RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
+RUN pnpm install --prod --frozen-lockfile
+
+# Copy Prisma client
+COPY --from=builder /app/apps/server/node_modules/.prisma ./node_modules/.prisma
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://localhost:3000/api/docs || exit 1
+
+EXPOSE 3000
+
+ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["node", "dist/main"]

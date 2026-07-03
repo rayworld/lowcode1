@@ -1,0 +1,38 @@
+{
+  "name": "lowcode-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Enterprise low-code development platform",
+  "scripts": {
+    "dev": "turbo dev",
+    "dev:web": "turbo dev --filter=@lowcode/web",
+    "dev:server": "turbo dev --filter=@lowcode/server",
+    "build": "turbo build",
+    "build:web": "turbo build --filter=@lowcode/web",
+    "build:server": "turbo build --filter=@lowcode/server",
+    "test": "turbo test",
+    "test:unit": "turbo test -- --run",
+    "lint": "turbo lint",
+    "lint:fix": "turbo lint -- --fix",
+    "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\"",
+    "db:migrate": "turbo db:migrate --filter=@lowcode/server",
+    "db:generate": "turbo db:generate --filter=@lowcode/server",
+    "db:studio": "turbo db:studio --filter=@lowcode/server",
+    "clean": "turbo clean && rm -rf node_modules",
+    "docker:up": "docker compose -f docker/docker-compose.yml up -d",
+    "docker:down": "docker compose -f docker/docker-compose.yml down",
+    "docker:prod:up": "docker compose -f docker/docker-compose.prod.yml up -d --build",
+    "docker:prod:down": "docker compose -f docker/docker-compose.prod.yml down"
+  },
+  "devDependencies": {
+    "prettier": "^3.4.0",
+    "prettier-plugin-tailwindcss": "^0.6.0",
+    "turbo": "^2.3.0",
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "packageManager": "pnpm@9.15.0"
+}

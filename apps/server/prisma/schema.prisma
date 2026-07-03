@@ -1,0 +1,187 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ===== Core Platform Schema =====
+
+// User accounts
+model User {
+  id        String   @id @default(uuid())
+  username  String   @unique
+  email     String   @unique
+  password  String
+  role      String   @default("developer") // super_admin | admin | developer | business
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  applications Application[]
+}
+
+// Applications (workspaces)
+model Application {
+  id          String   @id @default(uuid())
+  userId      String
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user       User       @relation(fields: [userId], references: [id])
+  entities   Entity[]
+  pages      Page[]
+  forms      Form[]
+  workflows  Workflow[]
+  roles      Role[]
+}
+
+// Data Model: Entities
+model Entity {
+  id            String   @id @default(uuid())
+  applicationId String
+  name          String
+  tableName     String
+  description   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  application  Application  @relation(fields: [applicationId], references: [id])
+  fields       Field[]
+  relations    Relation[]   @relation("sourceEntity")
+  reverseRel   Relation[]   @relation("targetEntity")
+}
+
+// Data Model: Fields
+model Field {
+  id           String  @id @default(uuid())
+  entityId     String
+  name         String
+  type         String  // string | number | boolean | date | enum | json
+  label        String? // Human-readable display label for binding
+  required     Boolean @default(false)
+  unique       Boolean @default(false)
+  defaultValue String?
+  min          Float?
+  max          Float?
+  enumValues   Json?
+  config       Json?
+
+  entity Entity @relation(fields: [entityId], references: [id])
+}
+
+// Data Model: Relations
+model Relation {
+  id             String  @id @default(uuid())
+  sourceEntityId String
+  targetEntityId String
+  type           String  // oneToOne | oneToMany | manyToMany
+  sourceField    String?
+  targetField    String?
+  createdAt      DateTime @default(now())
+
+  sourceEntity Entity @relation("sourceEntity", fields: [sourceEntityId], references: [id])
+  targetEntity Entity @relation("targetEntity", fields: [targetEntityId], references: [id])
+}
+
+// Pages (designer output)
+model Page {
+  id            String   @id @default(uuid())
+  applicationId String
+  name          String
+  path          String
+  config        Json     // Component tree JSON
+  type          String   @default("page") // page | form
+  published     Boolean  @default(false)
+  publishedVersion Int?  // Which version is published
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id])
+  versions     PageVersion[]
+}
+
+// Page versions (snapshot history)
+model PageVersion {
+  id        String   @id @default(uuid())
+  pageId    String
+  version   Int      // Auto-incrementing version number
+  config    Json     // Snapshot of component tree at this version
+  published Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@unique([pageId, version])
+  @@index([pageId, version])
+}
+
+// Forms (structured form definitions)
+model Form {
+  id            String   @id @default(uuid())
+  applicationId String
+  name          String
+  schema        Json     // Form JSON Schema
+  uiSchema      Json?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id])
+}
+
+// Workflow definitions
+model Workflow {
+  id            String   @id @default(uuid())
+  applicationId String
+  name          String
+  definition    Json     // Workflow nodes/edges JSON
+  published     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  application Application        @relation(fields: [applicationId], references: [id])
+  instances   WorkflowInstance[]
+}
+
+// Workflow instances (running workflows)
+model WorkflowInstance {
+  id         String   @id @default(uuid())
+  workflowId String
+  status     String   @default("running") // running | approved | rejected | cancelled
+  data       Json?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  workflow Workflow      @relation(fields: [workflowId], references: [id])
+  logs     WorkflowLog[]
+}
+
+// Workflow execution logs
+model WorkflowLog {
+  id         String   @id @default(uuid())
+  instanceId String
+  nodeId     String?
+  action     String
+  actor      String?
+  comment    String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  instance WorkflowInstance @relation(fields: [instanceId], references: [id])
+}
+
+// Roles (RBAC)
+model Role {
+  id            String   @id @default(uuid())
+  applicationId String
+  name          String
+  description   String?
+  permissions   Json     // Permission config
+  isSystem      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id])
+}
